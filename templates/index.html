@@ -1,0 +1,201 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Notes App</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f5f8;
+            margin: 0;
+            padding: 32px 16px;
+        }
+
+        main {
+            max-width: 650px;
+            margin: auto;
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 3px 14px #0001;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 110px;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid #bbb;
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 10px 18px;
+            border: 0;
+            border-radius: 8px;
+            background: #1769aa;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
+        #message {
+            min-height: 20px;
+            color: #b00020;
+        }
+
+        .note {
+            padding: 14px;
+            margin-top: 12px;
+            background: #f7f9fc;
+            border: 1px solid #e1e5eb;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .date {
+            display: block;
+            color: #666;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>My Notes</h1>
+
+        <p>
+            Write a note and save it.
+            Your notes are stored in a SQLite database.
+        </p>
+
+        <form id="noteForm">
+            <textarea
+                id="noteText"
+                placeholder="Write your note here...">
+            </textarea>
+
+            <button id="saveButton" type="submit">
+                Save Note
+            </button>
+        </form>
+
+        <p id="message" role="status"></p>
+
+        <h2>Saved Notes</h2>
+
+        <section id="notesList">
+            Loading notes...
+        </section>
+    </main>
+
+    <script>
+        const form = document.getElementById("noteForm");
+        const noteText = document.getElementById("noteText");
+        const notesList = document.getElementById("notesList");
+        const message = document.getElementById("message");
+        const saveButton = document.getElementById("saveButton");
+
+        async function loadNotes() {
+            try {
+                const response = await fetch("/notes");
+
+                if (!response.ok) {
+                    throw new Error("Could not load notes.");
+                }
+
+                const notes = await response.json();
+
+                notesList.replaceChildren();
+
+                if (notes.length === 0) {
+                    notesList.textContent = "No notes saved yet.";
+                    return;
+                }
+
+                notes.forEach(note => {
+                    const article = document.createElement("article");
+                    article.className = "note";
+
+                    const content = document.createElement("div");
+                    content.textContent = note.text;
+
+                    const date = document.createElement("span");
+                    date.className = "date";
+                    date.textContent = "Created: " + note.created_at;
+
+                    article.append(content, date);
+                    notesList.appendChild(article);
+                });
+
+            } catch (error) {
+                notesList.textContent = error.message;
+            }
+        }
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            message.textContent = "";
+
+            const text = noteText.value.trim();
+
+            if (!text) {
+                message.textContent =
+                    "Please write a note before saving.";
+                return;
+            }
+
+            saveButton.disabled = true;
+
+            try {
+                const response = await fetch("/notes", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ text })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    message.textContent =
+                        result.error || "Could not save the note.";
+                    return;
+                }
+
+                noteText.value = "";
+                await loadNotes();
+
+            } catch (error) {
+                message.textContent =
+                    "Unable to connect to the server.";
+
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+
+        loadNotes();
+    </script>
+</body>
+</html>
